@@ -29,8 +29,10 @@ function main(): void {
       const chars = LINE.length;
       const limit = 199;
       const within = chars <= limit ? "within" : "OVER";
-      console.log(`OK: ${OUT_PATH} matches (${LINE.split("\n").length} line, ${chars} chars, ${within} ${limit}-char limit, sha256 ${hash})`);
-      process.exit(chars <= limit ? 0 : 1);
+      const lines = LINE.split("\n").length;
+      const hasPhrase = LINE.toLowerCase().includes("session has expired");
+      console.log(`OK: ${OUT_PATH} matches (${lines} line, ${chars} chars, ${within} ${limit}-char limit, phrase "session has expired": ${hasPhrase ? "present" : "MISSING"}, sha256 ${hash})`);
+      process.exit(chars <= limit && lines === 1 && hasPhrase ? 0 : 1);
     } else {
       console.log(`MISMATCH: ${OUT_PATH} differs from generated line`);
       process.exit(1);
