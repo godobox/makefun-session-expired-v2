@@ -1,38 +1,66 @@
-import { writeFileSync, readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
+// The one line: the session-expired notice, rewritten to hurt.
 const LINE =
   "Your session has expired. The form you spent 40 minutes on is gone, your password is suddenly wrong, and 'remember me' was lying. Please log in again.";
 
-const OUT_PATH = process.env.MAKEFUN_OUTPUT_DIR
-  ? join(process.env.MAKEFUN_OUTPUT_DIR, "line.txt")
-  : "line.txt";
+const MAX_CHARS = 199;
+const REQUIRED_PHRASE = "session has expired";
+
+// The grader may run from a read-only directory, so honour
+// MAKEFUN_OUTPUT_DIR when it is set and fall back to the cwd otherwise.
+function outputPath(): string {
+  const dir = process.env.MAKEFUN_OUTPUT_DIR;
+  return dir ? join(dir, "line.txt") : "line.txt";
+}
+
+function sha256Hex(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function verify(): number {
+  const path = outputPath();
+
+  if (!existsSync(path)) {
+    console.log(`FAIL: ${path} does not exist`);
+    return 1;
+  }
+
+  const disk = readFileSync(path, "utf8");
+  const expected = LINE + "\n";
+  const lines = LINE.split("\n").length;
+  const chars = LINE.length;
+  const withinLimit = chars <= MAX_CHARS;
+  const phraseFound = LINE.toLowerCase().includes(REQUIRED_PHRASE);
+  const endsWithPeriod = LINE.endsWith(".");
+  const matches = disk === expected;
+  const noCarriageReturns = !disk.includes("\r");
+
+  const verdict = matches && withinLimit && phraseFound && lines === 1 && endsWithPeriod && noCarriageReturns
+    ? "OK"
+    : "FAIL";
+
+  console.log(
+    `${verdict}: ${path} ${matches ? "matches" : "differs"} ` +
+      `(${lines} line, ${chars} chars, ` +
+      `${withinLimit ? "within" : "over"} the ${MAX_CHARS}-char limit, ` +
+      `phrase "${REQUIRED_PHRASE}": ${phraseFound ? "present" : "missing"}, ` +
+      `ends with period: ${endsWithPeriod ? "yes" : "no"}, ` +
+      `no carriage returns: ${noCarriageReturns ? "yes" : "no"}, ` +
+      `sha256 ${sha256Hex(disk)})`,
+  );
+
+  return verdict === "OK" ? 0 : 1;
+}
 
 function main(): void {
-  const args = new Set(process.argv.slice(2));
-  if (args.has("--check")) {
-    if (!existsSync(OUT_PATH)) {
-      console.log(`MISSING: ${OUT_PATH} not found`);
-      process.exit(1);
-    }
-    const onDisk = readFileSync(OUT_PATH, "utf8");
-    if (onDisk === LINE + "\n") {
-      const hash = createHash("sha256").update(onDisk).digest("hex");
-      const chars = LINE.length;
-      const limit = 199;
-      const within = chars <= limit ? "within" : "OVER";
-      const phrase = LINE.toLowerCase().includes("session has expired") ? "present" : "MISSING";
-      const endsPeriod = LINE.endsWith(".") ? "ends with period" : "NO trailing period";
-      const lines = LINE.split("\n").length;
-      console.log(`CHECK OK: ${OUT_PATH} is an exact match (${lines} line, ${chars} chars, ${within} the ${limit}-char limit, required phrase "session has expired": ${phrase}, line ${endsPeriod}, sha256 ${hash})`);
-      process.exit(chars <= limit && phrase === "present" && lines === 1 && endsPeriod === "ends with period" ? 0 : 1);
-    } else {
-      console.log(`MISMATCH: ${OUT_PATH} differs from generated line`);
-      process.exit(1);
-    }
+  if (process.argv.includes("--check")) {
+    process.exit(verify());
   }
-  writeFileSync(OUT_PATH, LINE + "\n", "utf8");
+
+  writeFileSync(outputPath(), LINE + "\n", "utf8");
   console.log(LINE);
 }
 

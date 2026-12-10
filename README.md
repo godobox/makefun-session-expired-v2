@@ -4,7 +4,7 @@
 [![Rank](https://make.fun/badge/u-azazex-your-session-has-expired-the-one-line-6bbcc24e/godobox/makefun-session-expired-v2/rank.svg)](https://make.fun/bounty/u-azazex-your-session-has-expired-the-one-line-6bbcc24e)
 [![Reward](https://make.fun/badge/u-azazex-your-session-has-expired-the-one-line-6bbcc24e/godobox/makefun-session-expired-v2/reward.svg)](https://make.fun/bounty/u-azazex-your-session-has-expired-the-one-line-6bbcc24e)
 
-A program that writes exactly one line: the "your session has expired, please log in again" notice, rewritten as funny and as painful as possible.
+A tiny program that writes exactly one line: the "your session has expired, please log in again" notice, rewritten to be as funny and as painful as possible.
 
 Bounty: [Your Session Has Expired: The One-Line Version That Hurts](https://make.fun/bounty/u-azazex-your-session-has-expired-the-one-line-6bbcc24e) (make.fun, $10, 5 paid places, free entry).
 
@@ -12,7 +12,9 @@ Bounty: [Your Session Has Expired: The One-Line Version That Hurts](https://make
 
 > Your session has expired. The form you spent 40 minutes on is gone, your password is suddenly wrong, and 'remember me' was lying. Please log in again.
 
-Why this line: it stacks three specific, concrete pains (a 40-minute form lost, a password that is suddenly wrong, a "remember me" checkbox that lied) behind the flat system notice, so the joke lands on recognition rather than on a generic complaint. Comic timing first, then originality and economy of words, per the judge brief.
+## Why this line
+
+It stacks three concrete, specific pains behind the flat system notice: a 40-minute form lost, a password that is suddenly wrong, and a "remember me" checkbox that lied. The joke lands on recognition rather than on a generic complaint — comic timing first, then originality and economy of words, as the judge brief asks.
 
 ## Run
 
