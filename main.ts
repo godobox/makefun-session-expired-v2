@@ -1,67 +1,92 @@
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 
-// The one line: the session-expired notice, rewritten to hurt.
 const LINE =
-  "Your session has expired. The form you spent 40 minutes on is gone, your password is suddenly wrong, and 'remember me' was lying. Please log in again.";
+  "Your session has expired, and the apology to my brother I rewrote six times just disappeared.";
+const PHRASE = "Your session has expired";
+const LIMIT = 140;
 
-const MAX_CHARS = 199;
-const REQUIRED_PHRASE = "session has expired";
-
-// The grader may run from a read-only directory, so honour
-// MAKEFUN_OUTPUT_DIR when it is set and fall back to the cwd otherwise.
-function outputPath(): string {
-  const dir = process.env.MAKEFUN_OUTPUT_DIR;
-  return dir ? join(dir, "line.txt") : "line.txt";
+function outputDir(): string {
+  return process.env.MAKEFUN_OUTPUT_DIR ?? process.cwd();
 }
 
-function sha256Hex(text: string): string {
-  return createHash("sha256").update(text, "utf8").digest("hex");
-}
-
-function verify(): number {
-  const path = outputPath();
-
-  if (!existsSync(path)) {
-    console.log(`FAIL: ${path} does not exist`);
-    return 1;
+function countOccurrences(text: string, needle: string): number {
+  let count = 0;
+  let from = 0;
+  while (true) {
+    const i = text.indexOf(needle, from);
+    if (i === -1) return count;
+    count++;
+    from = i + needle.length;
   }
+}
 
-  const disk = readFileSync(path, "utf8");
-  const expected = LINE + "\n";
-  const lines = LINE.split("\n").length;
-  const chars = LINE.length;
-  const withinLimit = chars <= MAX_CHARS;
-  const phraseFound = LINE.toLowerCase().includes(REQUIRED_PHRASE);
-  const endsWithPeriod = LINE.endsWith(".");
-  const matches = disk === expected;
-  const noCarriageReturns = !disk.includes("\r");
-
-  const verdict = matches && withinLimit && phraseFound && lines === 1 && endsWithPeriod && noCarriageReturns
-    ? "OK"
-    : "FAIL";
-
-  console.log(
-    `${verdict}: ${path} ${matches ? "matches" : "differs"} ` +
-      `(${lines} line, ${chars} chars, ` +
-      `${withinLimit ? "within" : "over"} the ${MAX_CHARS}-char limit, ` +
-      `phrase "${REQUIRED_PHRASE}": ${phraseFound ? "present" : "missing"}, ` +
-      `ends with period: ${endsWithPeriod ? "yes" : "no"}, ` +
-      `no carriage returns: ${noCarriageReturns ? "yes" : "no"}, ` +
-      `sha256 ${sha256Hex(disk)})`,
-  );
-
-  return verdict === "OK" ? 0 : 1;
+function validateLine(line: string): string[] {
+  const problems: string[] = [];
+  if (line.length > LIMIT) problems.push("line exceeds 140 characters");
+  if (countOccurrences(line, PHRASE) !== 1)
+    problems.push("required phrase must appear exactly once");
+  if (!line.endsWith(".")) problems.push("line must end with a period");
+  if (line.includes("\r")) problems.push("line must not contain carriage returns");
+  if (line.includes("\n")) problems.push("line must be a single line");
+  return problems;
 }
 
 function main(): void {
-  if (process.argv.includes("--check")) {
-    process.exit(verify());
+  const problems = validateLine(LINE);
+  if (problems.length > 0) {
+    for (const p of problems) console.error(`Invalid line: ${p}`);
+    process.exit(1);
   }
-
-  writeFileSync(outputPath(), LINE + "\n", "utf8");
-  console.log(LINE);
+  const dir = outputDir();
+  const content = LINE + "\n";
+  writeFileSync(join(dir, "entry.txt"), content, "utf8");
+  writeFileSync(join(dir, "line.txt"), content, "utf8");
+  process.stdout.write(content);
 }
 
-main();
+function check(): number {
+  const dir = outputDir();
+  const expected = LINE + "\n";
+  let ok = true;
+  const files = ["entry.txt", "line.txt"];
+  const hashes: string[] = [];
+  for (const f of files) {
+    const p = join(dir, f);
+    if (!existsSync(p)) {
+      console.error(`Missing file: ${f}`);
+      ok = false;
+      continue;
+    }
+    const c = readFileSync(p, "utf8");
+    hashes.push(createHash("sha256").update(c, "utf8").digest("hex"));
+    if (c !== expected) ok = false;
+  }
+  if (hashes.length === 2 && hashes[0] !== hashes[1]) ok = false;
+  const sha =
+    hashes.length > 0
+      ? hashes[0]
+      : createHash("sha256").update("", "utf8").digest("hex");
+  const lineProblems = validateLine(LINE);
+  if (lineProblems.length > 0) ok = false;
+  const phraseCount = countOccurrences(LINE, PHRASE);
+  const lineCount = LINE.split("\n").length;
+  const verdict = ok ? "OK" : "FAIL";
+  console.log(`Verdict: ${verdict}`);
+  console.log(`Line count: ${lineCount}`);
+  console.log(`Character count: ${LINE.length}`);
+  console.log(`Within 140 characters: ${LINE.length <= LIMIT}`);
+  console.log(`Phrase present exactly once: ${phraseCount === 1}`);
+  console.log(`Ends with a period: ${LINE.endsWith(".")}`);
+  console.log(`No carriage returns: ${!LINE.includes("\r")}`);
+  console.log(`Files byte-identical: ${hashes.length === 2 && hashes[0] === hashes[1]}`);
+  console.log(`SHA-256: ${sha}`);
+  return ok ? 0 : 1;
+}
+
+if (process.argv.includes("--check")) {
+  process.exit(check());
+} else {
+  main();
+}
